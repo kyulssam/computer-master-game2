@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>컴퓨터 달인되기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation; /* 모바일에서 더블탭 시 확대 방지 */
+        }
+        .game-card {
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .game-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        }
+        #balloon-game-area {
+            background: linear-gradient(to top, #87CEEB, #E0F2F7);
+            overflow: hidden;
+            cursor: crosshair;
+        }
+        .balloon {
+            position: absolute;
+            bottom: -150px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            transition: transform 0.2s;
+        }
+        .balloon:active {
+            transform: scale(0.9);
+        }
+        .pop-effect {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background-image: url('https://placehold.co/100x100/ffffff/ffffff?text=펑');
+            background-size: contain;
+            animation: pop-animation 0.5s forwards;
+            opacity: 0;
+        }
+        @keyframes pop-animation {
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        .score-popup {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #16a34a; /* green-600 */
+            animation: float-up 1s forwards;
+            pointer-events: none;
+            z-index: 10;
+        }
+        @keyframes float-up {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+        .fruit {
+            cursor: grab;
+            z-index: 10; /* 과일이 나무 위에 보이도록 */
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+        }
+        .fruit:active {
+            cursor: grabbing;
+        }
+        .basket {
+            background-color: #f0e68c;
+            border: 5px solid #8b4513;
+            z-index: 20;
+        }
+        .password-input-cell {
+            width: 50px;
+            height: 60px;
+            text-align: center;
+            font-size: 2rem;
+            border-width: 4px;
+            border-radius: 0.5rem;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            animation: zoom-in 0.3s;
+        }
+        @keyframes zoom-in {
+            from { transform: scale(0.5); }
+            to { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <div id="app-container" class="w-full max-w-4xl mx-auto p-4">
+
+        <!-- 메인 화면 -->
+        <div id="main-screen">
+            <h1 class="text-4xl md:text-5xl font-bold text-center text-blue-600 mb-2">👑 컴퓨터 달인되기 👑</h1>
+            <p class="text-center text-gray-600 mb-8 text-lg">배우고 싶은 게임을 골라보세요!</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- 게임 카드 1: 클릭 -->
+                <div id="start-balloon-game" class="game-card bg-white p-6 rounded-2xl shadow-lg cursor-pointer flex flex-col items-center">
+                    <div class="text-6xl mb-4">🎈</div>
+                    <h2 class="text-2xl font-bold text-red-500 mb-2">풍선 터뜨리기</h2>
+                    <p class="text-gray-500 text-center">마우스 클릭 연습</p>
+                </div>
+                <!-- 게임 카드 2: 더블클릭 -->
+                <div id="start-double-click-game" class="game-card bg-white p-6 rounded-2xl shadow-lg cursor-pointer flex flex-col items-center">
+                    <div class="text-6xl mb-4">🎁</div>
+                    <h2 class="text-2xl font-bold text-green-500 mb-2">보물상자 열기</h2>
+                    <p class="text-gray-500 text-center">더블클릭 연습</p>
+                </div>
+                <!-- 게임 카드 3: 드래그앤드롭 -->
+                <div id="start-drag-drop-game" class="game-card bg-white p-6 rounded-2xl shadow-lg cursor-pointer flex flex-col items-center">
+                    <div class="text-6xl mb-4">🍎</div>
+                    <h2 class="text-2xl font-bold text-yellow-500 mb-2">과일 담기</h2>
+                    <p class="text-gray-500 text-center">드래그 앤 드롭 연습</p>
+                </div>
+                <!-- 게임 카드 4: 타이핑 -->
+                <div id="start-typing-game" class="game-card bg-white p-6 rounded-2xl shadow-lg cursor-pointer flex flex-col items-center">
+                    <div class="text-6xl mb-4">🔑</div>
+                    <h2 class="text-2xl font-bold text-purple-500 mb-2">비밀번호 풀기</h2>
+                    <p class="text-gray-500 text-center">특수문자 입력 연습</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 게임 화면 -->
+        <div id="game-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="game-title" class="text-3xl font-bold"></h2>
+                <button id="back-to-main" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded-lg">처음으로</button>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-inner">
+                <div class="flex justify-between items-center mb-4 p-2 bg-blue-100 rounded-lg">
+                    <div id="level-display" class="text-xl font-bold text-blue-700">1 단계</div>
+                    <div id="score-display" class="text-xl font-bold text-green-700">점수: 0</div>
+                    <div id="timer-display" class="text-xl font-bold text-red-700"></div>
+                </div>
+                <div id="game-area" class="relative w-full h-[60vh] bg-gray-200 rounded-lg">
+                    <!-- 각 게임 컨텐츠가 여기에 들어갑니다 -->
+                </div>
+                <div id="game-instructions" class="text-center mt-4 text-lg font-semibold text-gray-700 p-3 bg-yellow-100 rounded-lg"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 성공/실패 모달 -->
+    <div id="modal" class="modal">
+        <div class="modal-content bg-white p-8 rounded-2xl shadow-2xl text-center max-w-sm w-full">
+            <div id="modal-icon" class="text-7xl mb-4"></div>
+            <h3 id="modal-title" class="text-3xl font-bold mb-2"></h3>
+            <p id="modal-text" class="text-gray-600 mb-6"></p>
+            <button id="modal-button" class="text-white font-bold py-3 px-6 rounded-xl text-lg w-full"></button>
+        </div>
+    </div>
+
+    <script>
+        // --- 전역 변수 및 요소 ---
+        const mainScreen = document.getElementById('main-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const gameTitle = document.getElementById('game-title');
+        const levelDisplay = document.getElementById('level-display');
+        const scoreDisplay = document.getElementById('score-display');
+        const timerDisplay = document.getElementById('timer-display');
+        const gameArea = document.getElementById('game-area');
+        const gameInstructions = document.getElementById('game-instructions');
+        
+        const modal = document.getElementById('modal');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalText = document.getElementById('modal-text');
+        const modalButton = document.getElementById('modal-button');
+        
+        let currentLevel = 1;
+        let score = 0;
+        let gameInterval;
+        let timerInterval;
+        let audioCtx; // 오디오 컨텍스트
+        let modalClickHandler = null;
+
+        // --- 효과음 재생 함수 ---
+        function initializeAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playPopSound() {
+            initializeAudio();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.2);
+        }
+
+        function playPickSound() {
+            initializeAudio();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(150, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playSuccessSound() {
+            initializeAudio();
+            const gainNode = audioCtx.createGain();
+            gainNode.connect(audioCtx.destination);
+            gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.7);
+
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((note, i) => {
+                const oscillator = audioCtx.createOscillator();
+                oscillator.connect(gainNode);
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(note, audioCtx.currentTime + i * 0.1);
+                oscillator.start(audioCtx.currentTime + i * 0.1);
+                oscillator.stop(audioCtx.currentTime + i * 0.1 + 0.1);
+            });
+        }
+
+        // --- 화면 전환 로직 ---
+        function showGameScreen(title) {
+            mainScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            gameTitle.textContent = title;
+        }
+
+        function showMainScreen() {
+            gameScreen.classList.add('hidden');
+            mainScreen.classList.remove('hidden');
+            clearInterval(gameInterval);
+            clearInterval(timerInterval);
+        }
+
+        document.getElementById('back-to-main').addEventListener('click', showMainScreen);
+
+        // --- 모달 로직 (안정적인 버전으로 수정) ---
+        modalButton.addEventListener('click', () => {
+            modal.style.display = 'none';
+            if (modalClickHandler) {
+                const callback = modalClickHandler;
+                modalClickHandler = null; // 콜백을 실행하기 전에 핸들러를 먼저 초기화합니다.
+                callback();
+            }
+        });
+
+        function showModal(type, title, text, buttonText, onButtonClick) {
+            if (type === 'success') {
+                playSuccessSound();
+                modalIcon.textContent = '🎉';
+                modalTitle.style.color = '#22c55e';
+                modalButton.style.backgroundColor = '#22c55e';
+            } else {
+                modalIcon.textContent = '😥';
+                modalTitle.style.color = '#ef4444';
+                modalButton.style.backgroundColor = '#ef4444';
+            }
+            modalTitle.textContent = title;
+            modalText.textContent = text;
+            modalButton.textContent = buttonText;
+            
+            modalClickHandler = onButtonClick;
+
+            modal.style.display = 'flex';
+        }
+
+        // --- 게임 상태 초기화 ---
+        function resetGameState(instructions = "") {
+            score = 0;
+            gameArea.innerHTML = '';
+            gameArea.style.cssText = '';
+            updateUI();
+            gameInstructions.textContent = instructions;
+            timerDisplay.textContent = '';
+            clearInterval(gameInterval);
+            clearInterval(timerInterval);
+        }
+
+        function updateUI() {
+            levelDisplay.textContent = `${currentLevel} 단계`;
+            scoreDisplay.textContent = `점수: ${score}`;
+        }
+
+        // =================================================
+        // 🎈 1. 풍선 터뜨리기 (클릭 게임)
+        // =================================================
+        let balloonsToPop = 0;
+        const balloonColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FED766', '#F0B8B8'];
+        let balloonAnimations = [];
+
+        function stopAllBalloonAnimations() {
+            balloonAnimations.forEach(clearInterval);
+            balloonAnimations = [];
+        }
+
+        function setupBalloonGame() {
+            currentLevel = 1; 
+            resetGameState();
+            gameArea.id = 'balloon-game-area';
+            startBalloonLevel();
+        }
+
+        function startBalloonLevel() {
+            stopAllBalloonAnimations();
+            gameArea.innerHTML = '';
+            updateUI();
+            const levelConfig = [
+                { count: 3, speed: 4, size: 120 },
+                { count: 5, speed: 3.5, size: 100 },
+                { count: 6, speed: 2.5, size: 80 },
+                { count: 10, speed: 2.2, size: 70, bad: 2 },
+                { count: 15, speed: 1.8, size: 60, bad: 3 }
+            ][currentLevel - 1];
+
+            if (currentLevel >= 4) {
+                gameInstructions.innerHTML = `화면에 나타나는 풍선을 터뜨리세요! <br> <span class="text-red-600 font-bold">회색 풍선</span>은 터뜨리면 감점되니 조심하세요!`;
+            } else {
+                gameInstructions.textContent = '화면에 나타나는 풍선을 마우스로 클릭해서 터뜨리세요!';
+            }
+
+            balloonsToPop = levelConfig.count;
+            const placedRanges = [];
+            
+            for (let i = 0; i < levelConfig.count; i++) {
+                createBalloon(levelConfig, false, placedRanges);
+            }
+            if (levelConfig.bad) {
+                for (let i = 0; i < levelConfig.bad; i++) {
+                    createBalloon(levelConfig, true, placedRanges);
+                }
+            }
+        }
+        
+        function createBalloon(config, isBad, placedRanges) {
+            const balloon = document.createElement('div');
+            balloon.classList.add('balloon');
+            const size = config.size + (Math.random() * 20 - 10);
+            balloon.style.width = `${size}px`;
+            balloon.style.height = `${size * 1.2}px`;
+            balloon.style.zIndex = Math.floor(150 - size); // 작은 풍선이 위로 오도록
+
+            const maxTries = 20;
+            let bestLeft = 0;
+            for (let i = 0; i < maxTries; i++) {
+                const currentLeft = Math.random() * (gameArea.clientWidth - size);
+                const newRange = { start: currentLeft, end: currentLeft + size };
+                
+                let isTooClose = false;
+                for (const existingRange of placedRanges) {
+                    const overlap = Math.max(0, Math.min(newRange.end, existingRange.end) - Math.max(newRange.start, existingRange.start));
+                    if (overlap > size * 0.3) {
+                        isTooClose = true;
+                        break;
+                    }
+                }
+                
+                bestLeft = currentLeft;
+                if (!isTooClose) {
+                    break;
+                }
+            }
+            placedRanges.push({ start: bestLeft, end: bestLeft + size });
+            balloon.style.left = `${bestLeft}px`;
+            
+            if (isBad) {
+                balloon.dataset.bad = 'true';
+                balloon.style.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cpath d='M50,0 C10,0 0,40 0,60 C0,100 40,120 50,120 C60,120 100,100 100,60 C100,40 90,0 50,0 Z' fill='%23808080'/%3E%3Ctext x='50' y='70' font-size='30' fill='white' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%98%94%3C/text%3E%3C/svg%3E")`;
+            } else {
+                const color = balloonColors[Math.floor(Math.random() * balloonColors.length)];
+                balloon.style.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cpath d='M50,0 C10,0 0,40 0,60 C0,100 40,120 50,120 C60,120 100,100 100,60 C100,40 90,0 50,0 Z' fill='${color.replace('#', '%23')}'/%3E%3C/svg%3E")`;
+            }
+
+            gameArea.appendChild(balloon);
+            balloon.addEventListener('click', popBalloon);
+
+            let position = -150;
+            const animationInterval = setInterval(() => {
+                position += 1;
+                balloon.style.bottom = `${position}px`;
+                if (position > gameArea.clientHeight) {
+                    clearInterval(animationInterval);
+                    if (balloon.parentNode) balloon.remove();
+                    if (!isBad && !balloon.dataset.popped) {
+                        stopAllBalloonAnimations();
+                        showModal('fail', '어이쿠!', '풍선을 놓쳤어요. 다시 해볼까요?', '다시하기', startBalloonLevel);
+                    }
+                }
+            }, config.speed * 10);
+            balloonAnimations.push(animationInterval);
+        }
+
+        function popBalloon(e) {
+            const balloon = e.target;
+            if (balloon.dataset.popped) return;
+            balloon.dataset.popped = 'true';
+            
+            playPopSound();
+
+            const popEffect = document.createElement('div');
+            popEffect.classList.add('pop-effect');
+            popEffect.style.left = `${balloon.offsetLeft + balloon.offsetWidth / 2 - 50}px`;
+            popEffect.style.top = `${balloon.offsetTop + balloon.offsetHeight / 2 - 50}px`;
+            gameArea.appendChild(popEffect);
+            setTimeout(() => popEffect.remove(), 500);
+
+            if (balloon.dataset.bad) {
+                score -= 5;
+                if (score < 0) score = 0;
+                gameArea.style.backgroundColor = '#ffcccc';
+                setTimeout(() => gameArea.style.backgroundColor = '', 200);
+            } else {
+                score += 10;
+                balloonsToPop--;
+                const scorePopup = document.createElement('div');
+                scorePopup.textContent = '+10';
+                scorePopup.className = 'score-popup';
+                scorePopup.style.left = `${e.clientX - gameArea.getBoundingClientRect().left}px`;
+                scorePopup.style.top = `${e.clientY - gameArea.getBoundingClientRect().top}px`;
+                gameArea.appendChild(scorePopup);
+                setTimeout(() => scorePopup.remove(), 1000);
+            }
+            
+            if (balloon.parentNode) balloon.remove();
+            updateUI();
+
+            if (balloonsToPop === 0) {
+                stopAllBalloonAnimations();
+                if (currentLevel < 5) {
+                    currentLevel++;
+                    showModal('success', '성공!', `${currentLevel-1}단계를 완료했어요. 다음 단계로 넘어갑니다!`, '좋아요!', startBalloonLevel);
+                } else {
+                    showModal('success', '컴퓨터 달인!', '모든 풍선을 터뜨렸어요! 정말 대단해요!', '처음으로', showMainScreen);
+                }
+            }
+        }
+        
+        document.getElementById('start-balloon-game').addEventListener('click', () => {
+            showGameScreen('🎈 풍선 터뜨리기');
+            setupBalloonGame();
+        });
+
+        // =================================================
+        // 🎁 2. 보물상자 열기 (더블클릭 게임)
+        // =================================================
+        let secretCode = '';
+        const boxColors = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#8b5cf6']; // red, blue, green, yellow, purple
+
+        function setupDoubleClickGame() {
+            currentLevel = 1; 
+            resetGameState('봉투를 더블클릭해서 숫자를 찾고, 같은 색깔 칸에 입력하세요!');
+            startDoubleClickLevel();
+        }
+
+        function startDoubleClickLevel() {
+            gameArea.innerHTML = '';
+            updateUI();
+            
+            const levelConfig = [
+                { count: 2, length: 2 }, { count: 3, length: 3 },
+                { count: 3, length: 4 }, { count: 4, length: 4 },
+                { count: 5, length: 5 }
+            ][currentLevel - 1];
+
+            const digits = Array.from({length: levelConfig.length}, () => Math.floor(Math.random() * 10));
+            secretCode = digits.join('');
+            const colors = boxColors.slice(0, levelConfig.length);
+            
+            let passwordInfo = digits.map((digit, i) => ({ digit, color: colors[i] }));
+            let shuffledInfo = [...passwordInfo].sort(() => Math.random() - 0.5);
+
+            let envelopeInfo = shuffledInfo.slice(0, levelConfig.length);
+            while (envelopeInfo.length < levelConfig.count) {
+                envelopeInfo.push({ digit: null, color: null });
+            }
+            envelopeInfo = envelopeInfo.sort(() => Math.random() - 0.5);
+
+            envelopeInfo.forEach((info, index) => {
+                createEnvelope(index, levelConfig.count, info.digit, info.color);
+            });
+
+            createTreasureBox(colors);
+        }
+
+        function createEnvelope(index, total, digit, color) {
+            const envelope = document.createElement('div');
+            envelope.innerHTML = '✉️';
+            envelope.className = 'absolute text-6xl cursor-pointer transition-transform duration-200 hover:scale-110';
+            
+            const rows = Math.ceil(Math.sqrt(total));
+            const cols = Math.ceil(total / rows);
+            const row = Math.floor(index / cols);
+            const col = index % cols;
+            
+            envelope.style.top = `${row * 25 + 10}%`;
+            envelope.style.left = `${col * (100/cols) + (100/cols/2) - 10}%`;
+
+            if (digit !== null) {
+                envelope.dataset.digit = digit;
+                envelope.style.textShadow = `0 0 10px ${color}, 0 0 20px ${color}`;
+                envelope.addEventListener('dblclick', (e) => openEnvelope(e, color));
+            } else {
+                envelope.addEventListener('dblclick', openEmptyEnvelope);
+            }
+            gameArea.appendChild(envelope);
+        }
+
+        function openEnvelope(e, color) {
+            const envelope = e.target;
+            envelope.innerHTML = `<span style="color: ${color}; font-weight: bold;">${envelope.dataset.digit}</span>`;
+            envelope.style.pointerEvents = 'none';
+            score += 10;
+            updateUI();
+        }
+
+        function openEmptyEnvelope(e) {
+            const envelope = e.target;
+            envelope.innerHTML = '💨';
+            envelope.style.pointerEvents = 'none';
+            score -= 5;
+            if (score < 0) score = 0;
+            updateUI();
+        }
+        
+        function createTreasureBox(colors) {
+            const boxContainer = document.createElement('div');
+            boxContainer.className = 'absolute bottom-5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2';
+            
+            const box = document.createElement('div');
+            box.id = 'treasure-box';
+            box.textContent = '🔒';
+            box.className = 'text-8xl';
+            
+            const inputContainer = document.createElement('div');
+            inputContainer.id = 'password-input-container';
+            inputContainer.className = 'flex gap-2';
+
+            colors.forEach((color, i) => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.maxLength = 1;
+                input.className = 'password-input-cell';
+                input.style.borderColor = color;
+                input.dataset.index = i;
+                input.addEventListener('input', (e) => {
+                    if (e.target.value && i < colors.length - 1) {
+                        e.target.nextElementSibling.focus();
+                    }
+                });
+                inputContainer.appendChild(input);
+            });
+            
+            const button = document.createElement('button');
+            button.textContent = '열기';
+            button.className = 'bg-green-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-green-600 mt-2';
+            button.onclick = checkPassword;
+
+            boxContainer.append(box, inputContainer, button);
+            gameArea.appendChild(boxContainer);
+        }
+
+        function checkPassword() {
+            const inputs = document.querySelectorAll('.password-input-cell');
+            let enteredCode = '';
+            inputs.forEach(input => {
+                enteredCode += input.value;
+            });
+
+            if (enteredCode === secretCode) {
+                document.getElementById('treasure-box').textContent = '💎';
+                score += 50;
+                updateUI();
+                if (currentLevel < 5) {
+                    currentLevel++;
+                    showModal('success', '성공!', '보물상자를 열었어요! 다음 단계로 가볼까요?', '좋아요!', startDoubleClickLevel);
+                } else {
+                    showModal('success', '비밀번호 마스터!', '모든 보물을 찾았어요! 정말 똑똑하군요!', '처음으로', showMainScreen);
+                }
+            } else {
+                document.getElementById('treasure-box').textContent = '🔒';
+                showModal('fail', '실패!', '비밀번호가 틀렸어요. 다시 시도해보세요!', '다시하기', () => {
+                    document.querySelectorAll('.password-input-cell').forEach(input => input.value = '');
+                    document.querySelector('.password-input-cell').focus();
+                });
+            }
+        }
+
+        document.getElementById('start-double-click-game').addEventListener('click', () => {
+            showGameScreen('🎁 보물상자 열기');
+            setupDoubleClickGame();
+        });
+
+        // =================================================
+        // 🍎 3. 과일 담기 (드래그 앤 드롭)
+        // =================================================
+        let order = {};
+        let basketContent = {};
+        let timeLeft = 60;
+
+        const fruitData = {
+            'apple': { display: '🍎' },
+            'peach': { display: '🍑' },
+            'orange': { display: '🍊' },
+            'lemon': { display: '🍋' },
+            'kiwi': { display: '🥝' }
+        };
+
+        function setupDragDropGame() {
+            currentLevel = 1;
+            resetGameState('');
+            gameArea.style.backgroundColor = '#a8e6cf';
+            startDragDropLevel();
+        }
+
+        function startDragDropLevel() {
+            gameArea.innerHTML = '';
+            timeLeft = 60;
+            updateUI();
+
+            const fruitTypes = ['apple', 'peach', 'orange', 'lemon', 'kiwi'];
+            const levelConfig = [
+                { types: 2, total: 3 },
+                { types: 2, total: 5 },
+                { types: 3, total: 6 },
+                { types: 4, total: 8 },
+                { types: 5, total: 10 }
+            ][currentLevel - 1];
+
+            order = {};
+            basketContent = {};
+            const availableFruitTypes = fruitTypes.slice(0, levelConfig.types);
+            let remaining = levelConfig.total;
+            while(remaining > 0) {
+                const fruitId = availableFruitTypes[Math.floor(Math.random() * availableFruitTypes.length)];
+                if (!order[fruitId]) order[fruitId] = 0;
+                order[fruitId]++;
+                remaining--;
+            }
+            
+            let orderText = "주문서: ";
+            for (const fruitId in order) {
+                 orderText += `${fruitData[fruitId].display} ${order[fruitId]}개 `;
+            }
+            gameInstructions.innerHTML = orderText;
+
+            const treeElements = {};
+            availableFruitTypes.forEach((fruitId, index) => {
+                const tree = document.createElement('div');
+                tree.className = 'absolute text-9xl';
+                tree.textContent = '🌳';
+                tree.style.top = '10%';
+                tree.style.left = `${index * (100 / availableFruitTypes.length) + 5}%`;
+                gameArea.appendChild(tree);
+                treeElements[fruitId] = tree;
+            });
+            
+            const basket = document.createElement('div');
+            basket.id = 'basket';
+            basket.className = 'basket absolute bottom-5 w-3/4 h-1/4 left-1/8 rounded-t-full flex items-center justify-center gap-2 flex-wrap p-4';
+            basket.style.left = '12.5%';
+            basket.addEventListener('dragover', dragOver);
+            basket.addEventListener('drop', drop);
+            gameArea.appendChild(basket);
+
+            requestAnimationFrame(() => {
+                let fruitIdCounter = 0;
+                availableFruitTypes.forEach(fruitId => {
+                    const tree = treeElements[fruitId];
+                    if (!tree) return;
+                    const gameAreaRect = gameArea.getBoundingClientRect();
+                    const treeRect = tree.getBoundingClientRect();
+                    for(let i=0; i<5; i++) {
+                        const fruitEl = document.createElement('div');
+                        fruitEl.innerHTML = fruitData[fruitId].display;
+                        fruitEl.id = `fruit-${fruitIdCounter++}`;
+                        fruitEl.dataset.fruitType = fruitId;
+                        fruitEl.className = 'fruit absolute';
+                        fruitEl.draggable = true;
+
+                        const x = (treeRect.left - gameAreaRect.left) + (Math.random() * treeRect.width * 0.6) + (treeRect.width * 0.1);
+                        const y = (treeRect.top - gameAreaRect.top) + (Math.random() * treeRect.height * 0.5);
+
+                        fruitEl.style.left = `${x}px`;
+                        fruitEl.style.top = `${y}px`;
+                        
+                        fruitEl.addEventListener('dragstart', handleDragStart);
+                        gameArea.appendChild(fruitEl);
+                    }
+                });
+            });
+
+            timerDisplay.textContent = `남은 시간: ${timeLeft}초`;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = `남은 시간: ${timeLeft}초`;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    checkOrder(true);
+                }
+            }, 1000);
+        }
+
+        function handleDragStart(e) {
+            playPickSound();
+            e.dataTransfer.setData('text/plain', e.target.id);
+            e.dataTransfer.setData('fruit-type', e.target.dataset.fruitType);
+        }
+
+        function dragOver(e) {
+            e.preventDefault();
+        }
+
+        function drop(e) {
+            e.preventDefault();
+            const id = e.dataTransfer.getData('text/plain');
+            const fruitType = e.dataTransfer.getData('fruit-type');
+            const fruitEl = document.getElementById(id);
+            if(fruitEl && e.target.closest('.basket')) {
+                e.target.closest('.basket').appendChild(fruitEl);
+                fruitEl.style.position = 'static';
+                fruitEl.draggable = false;
+                
+                if (!basketContent[fruitType]) basketContent[fruitType] = 0;
+                basketContent[fruitType]++;
+                
+                checkOrder(false);
+            }
+        }
+        
+        function checkOrder(isTimeUp) {
+            let success = true;
+            if (Object.keys(order).length !== Object.keys(basketContent).length) {
+                success = false;
+            } else {
+                for (const fruitId in order) {
+                    if (order[fruitId] !== (basketContent[fruitId] || 0)) {
+                        success = false;
+                        break;
+                    }
+                }
+            }
+
+            if (success) {
+                clearInterval(timerInterval);
+                score += timeLeft * 2 + 50;
+                updateUI();
+                if (currentLevel < 5) {
+                    currentLevel++;
+                    showModal('success', '주문 완료!', '과일을 모두 정확하게 담았어요!', '다음 단계', startDragDropLevel);
+                } else {
+                    showModal('success', '과일가게 사장님!', '모든 주문을 완벽하게 해냈어요!', '처음으로', showMainScreen);
+                }
+            } else if (isTimeUp) {
+                showModal('fail', '시간 초과!', '주문대로 과일을 담지 못했어요. 다시 해볼까요?', '다시하기', startDragDropLevel);
+            }
+        }
+
+        document.getElementById('start-drag-drop-game').addEventListener('click', () => {
+            showGameScreen('🍎 과일 담기');
+            setupDragDropGame();
+        });
+
+        // =================================================
+        // 🔑 4. 비밀번호 풀기 (타이핑 게임)
+        // =================================================
+        let targetPassword = '';
+        
+        function setupTypingGame() {
+            currentLevel = 1;
+            resetGameState('');
+            gameArea.style.display = 'flex';
+            gameArea.style.flexDirection = 'column';
+            gameArea.style.justifyContent = 'center';
+            gameArea.style.alignItems = 'center';
+            gameArea.style.gap = '2rem';
+            gameArea.style.backgroundColor = '#e9d5ff';
+            startTypingLevel();
+        }
+
+        function startTypingLevel() {
+            gameArea.innerHTML = '';
+            updateUI();
+            const passwords = [
+                '!@#', '$%^', 's*12(ab)', 'my!@#key', 's#1234^^%%@!'
+            ];
+            targetPassword = passwords[currentLevel - 1];
+            gameInstructions.textContent = '아래에 보이는 비밀번호를 똑같이 입력하세요!';
+            const passwordDisplay = document.createElement('div');
+            passwordDisplay.textContent = targetPassword;
+            passwordDisplay.className = 'text-4xl font-mono p-4 bg-white rounded-lg shadow-md tracking-widest';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.id = 'typing-input';
+            input.className = 'text-4xl font-mono p-4 rounded-lg border-4 w-full max-w-md text-center tracking-widest';
+            input.setAttribute('autocomplete', 'off');
+            input.setAttribute('autocorrect', 'off');
+            input.setAttribute('autocapitalize', 'off');
+            input.setAttribute('spellcheck', 'false');
+            input.addEventListener('input', checkTyping);
+            gameArea.append(passwordDisplay, input);
+            setTimeout(() => input.focus(), 0);
+        }
+
+        function checkTyping(e) {
+            const input = e.target;
+            const currentText = input.value;
+            if (currentText === targetPassword) {
+                input.style.borderColor = 'green';
+                score += 100;
+                updateUI();
+                if (currentLevel < 5) {
+                    currentLevel++;
+                    showModal('success', '정확해요!', '비밀번호를 완벽하게 입력했어요!', '다음 단계', startTypingLevel);
+                } else {
+                    showModal('success', '타이핑의 신!', '모든 비밀번호를 풀었어요! 당신은 최고의 해커!', '처음으로', showMainScreen);
+                }
+            } else if (targetPassword.startsWith(currentText)) {
+                input.style.borderColor = 'orange';
+            } else {
+                input.style.borderColor = 'red';
+            }
+        }
+
+        document.getElementById('start-typing-game').addEventListener('click', () => {
+            showGameScreen('🔑 비밀번호 풀기');
+            setupTypingGame();
+        });
+
+    </script>
+</body>
+</html>
